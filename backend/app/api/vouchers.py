@@ -159,6 +159,7 @@ def cancel(voucher_id: int, db: Session = Depends(get_db), user: User = Depends(
 
 @router.get("/{voucher_id}/print-data")
 def print_data(voucher_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    require_permission(user, "vouchers.view", db)
     voucher = db.get(Voucher, voucher_id)
     if not voucher: raise HTTPException(status_code=404, detail="السند غير موجود")
     if user.branch_id is not None and voucher.branch_id not in (None, user.branch_id): raise HTTPException(status_code=403, detail="السند تابع لفرع آخر")
