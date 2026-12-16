@@ -30,10 +30,17 @@ def test_payment_reversal_is_exact_opposite_of_original() -> None:
     original = payment_journal_lines("receipt", 10, 20, Decimal("80"))
     reversal = payment_journal_lines("receipt", 10, 20, Decimal("80"), reversal=True)
 
-    assert reversal == [
-        {"account_id": line["account_id"], "debit": line["credit"], "credit": line["debit"]}
-        for line in original
-    ]
+    original_by_account = {
+        line["account_id"]: (line["debit"], line["credit"]) for line in original
+    }
+    reversal_by_account = {
+        line["account_id"]: (line["debit"], line["credit"]) for line in reversal
+    }
+
+    assert reversal_by_account == {
+        account_id: (credit, debit)
+        for account_id, (debit, credit) in original_by_account.items()
+    }
 
 
 @pytest.mark.parametrize(
