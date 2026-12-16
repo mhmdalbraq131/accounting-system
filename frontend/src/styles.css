@@ -46,3 +46,16 @@ html[data-theme="dark"] body,html[data-theme="dark"] .shell{background:#111827;c
 /* Live interface preference application */
 html,body,#root,button,input,select,textarea,table{font-family:var(--app-font-family)}
 html{font-size:var(--app-font-size)}
+
+
+/* Responsive system navigation drawer */
+.tree-menu-btn{display:none;border:1px solid #e5e7eb;background:#fff;color:#334155;border-radius:9px;min-width:40px;height:40px;cursor:pointer;font-size:20px;align-items:center;justify-content:center}
+.tree-backdrop{display:none}
+@media(max-width:760px){
+  .tree-menu-btn{display:inline-flex;flex:0 0 40px}
+  .system-tree{display:none;position:fixed;z-index:41;top:8px;right:8px;bottom:8px;width:min(340px,calc(100vw - 16px));max-height:none;margin:0;box-shadow:0 18px 55px rgba(15,23,42,.24);overflow:hidden}
+  .system-tree.mobile-open{display:flex;flex-direction:column}
+  .tree-body{max-height:none;flex:1;min-height:0;overflow:auto}
+  .tree-backdrop{display:block;position:fixed;inset:0;z-index:40;border:0;background:rgba(15,23,42,.42);padding:0}
+  .workspace-layout{padding:10px}
+}

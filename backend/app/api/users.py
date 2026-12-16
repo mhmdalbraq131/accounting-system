@@ -34,6 +34,31 @@ class RolePermissionsUpdate(BaseModel):
     permission_codes: list[str] = Field(default_factory=list)
 
 
+ADMIN_ROLE_NAMES = {"admin", "administrator", "مدير النظام"}
+
+
+def _is_system_admin(user: User, db: Session) -> bool:
+    return bool(ADMIN_ROLE_NAMES.intersection(user_role_names(user.id, db)))
+
+
+def _validate_assignable_role(role_id: int, actor: User, db: Session) -> Role:
+    role = db.get(Role, role_id)
+    if not role:
+        raise HTTPException(400, "الدور غير موجود")
+    if role.name in ADMIN_ROLE_NAMES and not _is_system_admin(actor, db):
+        raise HTTPException(403, "لا تملك صلاحية إسناد دور مدير النظام")
+    if not _is_system_admin(actor, db):
+        role_permissions = set(db.scalars(
+            select(Permission.code)
+            .join(RolePermission, RolePermission.permission_id == Permission.id)
+            .where(RolePermission.role_id == role.id)
+        ).all())
+        actor_permissions = user_permission_codes(actor.id, db)
+        if not role_permissions.issubset(actor_permissions):
+            raise HTTPException(403, "لا يمكنك إسناد دور يمنح صلاحيات تتجاوز صلاحياتك")
+    return role
+
+
 def _user_out(user: User, db: Session) -> dict[str, object]:
     roles = sorted(user_role_names(user.id, db))
     permissions = sorted(user_permission_codes(user.id, db))
@@ -79,6 +104,8 @@ def update_role_permissions(role_id: int, payload: RolePermissionsUpdate, db: Se
     role = db.get(Role, role_id)
     if not role:
         raise HTTPException(404, "الدور غير موجود")
+    if not _is_system_admin(user, db):
+        raise HTTPException(403, "تعديل صلاحيات الأدوار محصور بمدير النظام")
     permissions = db.scalars(select(Permission).where(Permission.code.in_(payload.permission_codes))).all() if payload.permission_codes else []
     missing = sorted(set(payload.permission_codes) - {p.code for p in permissions})
     if missing:
@@ -108,15 +135,16 @@ def create_user(payload: UserCreate, db: Session = Depends(get_db), user: User =
         raise HTTPException(400, "الفرع غير موجود")
     if user.branch_id is not None and payload.branch_id != user.branch_id:
         raise HTTPException(403, "لا يمكنك إنشاء مستخدم تابع لفرع آخر")
+    role_id = payload.role_id
+    if role_id is not None:
+        _validate_assignable_role(role_id, user, db)
     data = payload.model_dump()
-    role_id = data.pop("role_id")
+    data.pop("role_id")
     password = data.pop("password")
     new_user = User(**data, password_hash=hash_password(password))
     db.add(new_user)
     db.flush()
     if role_id is not None:
-        if not db.get(Role, role_id):
-            raise HTTPException(400, "الدور غير موجود")
         db.add(UserRole(user_id=new_user.id, role_id=role_id))
     db.add(AuditLog(user_id=user.id, action="create", entity_type="user", entity_id=new_user.id))
     db.commit()
@@ -132,6 +160,14 @@ def update_user(user_id: int, payload: UserUpdate, db: Session = Depends(get_db)
         raise HTTPException(404, "المستخدم غير موجود")
     if current_user.branch_id is not None and target.branch_id != current_user.branch_id:
         raise HTTPException(403, "المستخدم تابع لفرع آخر")
+    target_is_admin = bool(ADMIN_ROLE_NAMES.intersection(user_role_names(target.id, db)))
+    if target_is_admin and not _is_system_admin(current_user, db):
+        raise HTTPException(403, "لا يمكنك تعديل حساب مدير النظام")
+    if user_id == current_user.id:
+        current_role_ids = set(db.scalars(select(UserRole.role_id).where(UserRole.user_id == user_id)).all())
+        requested_role_ids = {payload.role_id} if payload.role_id is not None else set()
+        if requested_role_ids != current_role_ids or not payload.is_active:
+            raise HTTPException(400, "لا يمكنك تغيير دور حسابك أو تعطيله من هذه الشاشة")
     duplicate = db.scalar(select(User).where(User.username == payload.username, User.id != user_id))
     if duplicate:
         raise HTTPException(409, "اسم المستخدم مستخدم مسبقًا")
@@ -139,8 +175,10 @@ def update_user(user_id: int, payload: UserUpdate, db: Session = Depends(get_db)
         raise HTTPException(400, "الفرع غير موجود")
     if current_user.branch_id is not None and payload.branch_id != current_user.branch_id:
         raise HTTPException(403, "لا يمكنك نقل المستخدم إلى فرع آخر")
-    if payload.role_id is not None and not db.get(Role, payload.role_id):
-        raise HTTPException(400, "الدور غير موجود")
+    if payload.role_id is not None:
+        _validate_assignable_role(payload.role_id, current_user, db)
+    if payload.password and user_id != current_user.id and not _is_system_admin(current_user, db):
+        raise HTTPException(403, "تغيير كلمة مرور مستخدم آخر محصور بمدير النظام")
     target.username = payload.username
     target.full_name = payload.full_name
     target.branch_id = payload.branch_id

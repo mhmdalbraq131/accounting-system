@@ -144,7 +144,7 @@ def _get_linked(db: Session, voucher: Voucher):
     if not voucher.linked_service_type or voucher.linked_service_id is None:
         return None
     if voucher.linked_service_type in {"hajj_booking", "umrah_booking"}:
-        booking = db.get(ProgramBooking, voucher.linked_service_id)
+        booking = db.scalar(select(ProgramBooking).where(ProgramBooking.id == voucher.linked_service_id).with_for_update())
         if not booking:
             raise ValueError("الخدمة المرتبطة بالسند غير موجودة")
         from app.models.travel import TravelProgram
@@ -155,7 +155,7 @@ def _get_linked(db: Session, voucher: Voucher):
             raise ValueError(f"نوع الخدمة لا يطابق حجز {label}")
         return booking
     if voucher.linked_service_type == "service_order":
-        row = db.get(ServiceOrder, voucher.linked_service_id)
+        row = db.scalar(select(ServiceOrder).where(ServiceOrder.id == voucher.linked_service_id).with_for_update())
         if not row:
             raise ValueError("الخدمة المرتبطة بالسند غير موجودة")
         return row

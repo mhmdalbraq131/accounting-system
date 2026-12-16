@@ -33,5 +33,6 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install --upgrade pip
-      - run: pip install -e .
+      - run: pip install -e ".[test]"
       - run: python -m compileall -q app alembic
+      - run: pytest -q

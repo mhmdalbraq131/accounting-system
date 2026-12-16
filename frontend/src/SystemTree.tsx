@@ -76,12 +76,12 @@ const TREE:Node[]=[
   {id:"s7",label:"الخدمات الإضافية",target:"الخدمات الإضافية"}
  ]}
 ];
-function TreeNode({node,activeModule,onNavigate,level=0}:{node:Node;activeModule:ModuleId;onNavigate:(m:ModuleId,t?:string)=>void;level?:number}){
+function TreeNode({node,activeModule,onNavigate,parentModule,level=0}:{node:Node;activeModule:ModuleId;onNavigate:(m:ModuleId,t?:string)=>void;parentModule?:ModuleId;level?:number}){
  const has=!!node.children?.length;
  const [open,setOpen]=useState(level===0&&node.id===activeModule);
  const [selected,setSelected]=useState(false);
- useEffect(()=>{if(level===0&&node.id===activeModule)setOpen(true)},[activeModule,level,node.id]);
- const targetModule=node.module??activeModule;
+ useEffect(()=>{if(level===0)setOpen(node.id===activeModule)},[activeModule,level,node.id]);
+ const targetModule=node.module??parentModule??activeModule;
  const navigate=()=>{if(node.target)onNavigate(targetModule,node.target)};
  const toggle=()=>{if(has)setOpen(v=>!v)};
  const onKeyDown=(e:React.KeyboardEvent<HTMLDivElement>)=>{
@@ -92,13 +92,13 @@ function TreeNode({node,activeModule,onNavigate,level=0}:{node:Node;activeModule
  return <div className="tree-node">
    <div className="tree-row-wrap" style={{paddingInlineStart:10+level*18}}>
      {has?<button type="button" className="tree-caret-btn" aria-label={(open?"طي ":"فتح ")+node.label} aria-expanded={open} onClick={toggle}>{open?"⌄":"‹"}</button>:<span className="tree-caret-spacer">•</span>}
-     <div role="treeitem" tabIndex={0} aria-selected={selected} className={"tree-row "+(node.id===activeModule?"active ":"")+(selected?"selected":"")} onClick={()=>setSelected(true)} onDoubleClick={navigate} onKeyDown={onKeyDown}>
+     <div role="treeitem" tabIndex={0} aria-selected={selected} className={"tree-row "+(node.id===activeModule?"active ":"")+(selected?"selected":"")} onClick={()=>{setSelected(true);if(node.target)navigate();else if(has)toggle();}} onKeyDown={onKeyDown}>
        <span>{node.label}</span>
      </div>
    </div>
-   {open&&node.children?.map(c=><TreeNode key={c.id} node={c} activeModule={activeModule} onNavigate={onNavigate} level={level+1}/>)}
+   {open&&node.children?.map(c=><TreeNode key={c.id} node={c} activeModule={activeModule} onNavigate={onNavigate} parentModule={parentModule??(node.id as ModuleId)} level={level+1}/>) }
  </div>
 }
-export default function SystemTree({activeModule,onNavigate}:{activeModule:ModuleId;onNavigate:(m:ModuleId,t?:string)=>void}){
- return <aside className="system-tree panel"><div className="tree-head"><span className="eyebrow">التنقل</span><h3>شجرة النظام</h3><p>كل شاشة وظيفية تظهر هنا، بدون تكرار داخل الصفحات.</p></div><div className="tree-body">{TREE.map(n=><TreeNode key={n.id} node={n} activeModule={activeModule} onNavigate={onNavigate}/>)}</div></aside>
+export default function SystemTree({activeModule,onNavigate,mobileOpen=false}:{activeModule:ModuleId;onNavigate:(m:ModuleId,t?:string)=>void;mobileOpen?:boolean}){
+ return <aside className={"system-tree panel"+(mobileOpen?" mobile-open":"")}><div className="tree-head"><span className="eyebrow">التنقل</span><h3>شجرة النظام</h3><p>كل شاشة وظيفية تظهر هنا، بدون تكرار داخل الصفحات.</p></div><div className="tree-body">{TREE.map(n=><TreeNode key={n.id} node={n} activeModule={activeModule} onNavigate={onNavigate} parentModule={n.id as ModuleId}/>)}</div></aside>
 }

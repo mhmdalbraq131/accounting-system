@@ -7,6 +7,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from app.accounting.journal_service import create_journal, UnbalancedJournalError, resolve_reversal_date
+from app.accounting.payment_journal import payment_journal_lines
 from app.auth import get_current_user, require_permission
 from app.db.session import get_db
 from app.models.account import Account
@@ -116,7 +117,7 @@ def create_invoice(payload: InvoiceCreate, db: Session = Depends(get_db), user: 
 @router.post("/invoices/{invoice_id}/post")
 def post_invoice(invoice_id:int,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
     require_permission(user,"ar_ap.post",db)
-    x=db.get(Invoice,invoice_id)
+    x=db.scalar(select(Invoice).where(Invoice.id==invoice_id).with_for_update())
     if not x: raise HTTPException(404,"الفاتورة غير موجودة")
     if not _branch_ok(user,x.branch_id): raise HTTPException(403,"الفاتورة تابعة لفرع آخر")
     if x.status!="draft": raise HTTPException(400,"لا يمكن ترحيل الفاتورة بهذه الحالة")
@@ -144,7 +145,7 @@ def post_invoice(invoice_id:int,db:Session=Depends(get_db),user:User=Depends(get
 @router.post("/invoices/{invoice_id}/cancel")
 def cancel_invoice(invoice_id:int,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
     require_permission(user,"ar_ap.cancel",db)
-    x=db.get(Invoice,invoice_id)
+    x=db.scalar(select(Invoice).where(Invoice.id==invoice_id).with_for_update())
     if not x: raise HTTPException(404,"الفاتورة غير موجودة")
     if not _branch_ok(user,x.branch_id): raise HTTPException(403,"الفاتورة تابعة لفرع آخر")
     if x.status not in ("draft","posted"): raise HTTPException(400,"الفاتورة ملغاة مسبقًا")
@@ -201,18 +202,14 @@ def create_payment(payload:PaymentCreate,db:Session=Depends(get_db),user:User=De
 @router.post("/payments/{payment_id}/post")
 def post_payment(payment_id:int,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
     require_permission(user,"ar_ap.post",db)
-    x=db.get(Payment,payment_id)
+    x=db.scalar(select(Payment).where(Payment.id==payment_id).with_for_update())
     if not x: raise HTTPException(404,"الدفعة غير موجودة")
     if not _branch_ok(user,x.branch_id): raise HTTPException(403,"الدفعة تابعة لفرع آخر")
     if x.status!="draft": raise HTTPException(400,"لا يمكن ترحيل الدفعة بهذه الحالة")
     source=_account(db,x.source_account_id,user); target=_account(db,x.target_account_id,user)
-    if x.payment_type=="receipt":
-        debit_account, credit_account = source.id, target.id
-    else:
-        debit_account, credit_account = target.id, source.id
     try:
         je=create_journal(db,entry_number=f"PAY-{x.payment_number}",entry_date=x.payment_date,description=x.description,created_by=user.id,branch_id=x.branch_id,status="posted",
-                          lines=[{"account_id":debit_account,"debit":x.amount,"credit":0},{"account_id":credit_account,"debit":0,"credit":x.amount}])
+                          lines=payment_journal_lines(x.payment_type, source.id, target.id, x.amount))
     except (ValueError,UnbalancedJournalError) as exc: raise HTTPException(400,str(exc))
     x.journal_entry_id=je.id; x.status="posted"
     db.add(AuditLog(user_id=user.id,action="post",entity_type="payment",entity_id=x.id,details=json.dumps({"journal_entry_id":je.id},ensure_ascii=False)))
@@ -221,8 +218,12 @@ def post_payment(payment_id:int,db:Session=Depends(get_db),user:User=Depends(get
 @router.post("/payments/{payment_id}/allocate")
 def allocate_payment(payment_id:int,payload:AllocationCreate,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
     require_permission(user,"ar_ap.allocate",db)
-    p=db.get(Payment,payment_id); inv=db.get(Invoice,payload.invoice_id)
-    if not p or not inv: raise HTTPException(404,"الدفعة أو الفاتورة غير موجودة")
+    # Lock both balances before checking and changing them. This serializes
+    # allocations that compete for the same payment or invoice balance.
+    p=db.scalar(select(Payment).where(Payment.id==payment_id).with_for_update())
+    if not p: raise HTTPException(404,"الدفعة أو الفاتورة غير موجودة")
+    inv=db.scalar(select(Invoice).where(Invoice.id==payload.invoice_id).with_for_update())
+    if not inv: raise HTTPException(404,"الدفعة أو الفاتورة غير موجودة")
     if not _branch_ok(user,p.branch_id) or not _branch_ok(user,inv.branch_id): raise HTTPException(403,"العنصر تابع لفرع آخر")
     if p.status!="posted" or inv.status!="posted": raise HTTPException(400,"يجب ترحيل الدفعة والفاتورة أولًا")
     if p.party_id != inv.party_id: raise HTTPException(400,"الدفعة والفاتورة تخصان طرفين مختلفين")
@@ -246,13 +247,13 @@ def allocate_payment(payment_id:int,payload:AllocationCreate,db:Session=Depends(
 @router.post("/payments/{payment_id}/allocate/{allocation_id}/reverse")
 def reverse_allocation(payment_id:int, allocation_id:int, db:Session=Depends(get_db), user:User=Depends(get_current_user)):
     require_permission(user,"ar_ap.allocate",db)
-    p=db.get(Payment,payment_id)
-    allocation=db.get(PaymentAllocation,allocation_id)
+    p=db.scalar(select(Payment).where(Payment.id==payment_id).with_for_update())
+    allocation=db.scalar(select(PaymentAllocation).where(PaymentAllocation.id==allocation_id).with_for_update())
     if not p or not allocation or allocation.payment_id != p.id:
         raise HTTPException(404,"التخصيص غير موجود")
     if not _branch_ok(user,p.branch_id):
         raise HTTPException(403,"الدفعة تابعة لفرع آخر")
-    inv=db.get(Invoice,allocation.invoice_id)
+    inv=db.scalar(select(Invoice).where(Invoice.id==allocation.invoice_id).with_for_update())
     if not inv:
         raise HTTPException(409,"الفاتورة المرتبطة بالتخصيص غير موجودة")
     if p.status!="posted" or inv.status not in ("posted","paid"):
@@ -274,7 +275,7 @@ def reverse_allocation(payment_id:int, allocation_id:int, db:Session=Depends(get
 @router.post("/payments/{payment_id}/cancel")
 def cancel_payment(payment_id:int,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
     require_permission(user,"ar_ap.cancel",db)
-    x=db.get(Payment,payment_id)
+    x=db.scalar(select(Payment).where(Payment.id==payment_id).with_for_update())
     if not x: raise HTTPException(404,"الدفعة غير موجودة")
     if not _branch_ok(user,x.branch_id): raise HTTPException(403,"الدفعة تابعة لفرع آخر")
     if x.status not in ("draft","posted"): raise HTTPException(400,"الدفعة ملغاة مسبقًا")
@@ -284,14 +285,10 @@ def cancel_payment(payment_id:int,db:Session=Depends(get_db),user:User=Depends(g
         if not original:
             raise HTTPException(409,"القيد المرتبط بالدفعة غير موجود")
         source=_account(db,x.source_account_id,user); target=_account(db,x.target_account_id,user)
-        if x.payment_type=="receipt":
-            debit_account, credit_account = target.id, source.id
-        else:
-            debit_account, credit_account = source.id, target.id
         try:
             create_journal(db,entry_number=f"REV-PAY-{x.payment_number}",entry_date=resolve_reversal_date(db, original.entry_date, x.branch_id),description=f"عكس الدفعة {x.payment_number}",
                            created_by=user.id,branch_id=x.branch_id,status="posted",
-                           lines=[{"account_id":debit_account,"debit":x.amount,"credit":0},{"account_id":credit_account,"debit":0,"credit":x.amount}])
+                           lines=payment_journal_lines(x.payment_type, source.id, target.id, x.amount, reversal=True))
         except (ValueError,UnbalancedJournalError) as exc: raise HTTPException(400,str(exc))
     x.status="cancelled"
     db.add(AuditLog(user_id=user.id,action="cancel",entity_type="payment",entity_id=x.id,details=json.dumps({"payment_number":x.payment_number},ensure_ascii=False)))
