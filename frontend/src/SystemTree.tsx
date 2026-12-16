@@ -99,6 +99,6 @@ function TreeNode({node,activeModule,onNavigate,parentModule,level=0}:{node:Node
    {open&&node.children?.map(c=><TreeNode key={c.id} node={c} activeModule={activeModule} onNavigate={onNavigate} parentModule={parentModule??(node.id as ModuleId)} level={level+1}/>) }
  </div>
 }
-export default function SystemTree({activeModule,onNavigate}:{activeModule:ModuleId;onNavigate:(m:ModuleId,t?:string)=>void}){
- return <aside className="system-tree panel"><div className="tree-head"><span className="eyebrow">التنقل</span><h3>شجرة النظام</h3><p>كل شاشة وظيفية تظهر هنا، بدون تكرار داخل الصفحات.</p></div><div className="tree-body">{TREE.map(n=><TreeNode key={n.id} node={n} activeModule={activeModule} onNavigate={onNavigate} parentModule={n.id as ModuleId}/>)}</div></aside>
+export default function SystemTree({activeModule,onNavigate,mobileOpen=false}:{activeModule:ModuleId;onNavigate:(m:ModuleId,t?:string)=>void;mobileOpen?:boolean}){
+ return <aside className={"system-tree panel"+(mobileOpen?" mobile-open":"")}><div className="tree-head"><span className="eyebrow">التنقل</span><h3>شجرة النظام</h3><p>كل شاشة وظيفية تظهر هنا، بدون تكرار داخل الصفحات.</p></div><div className="tree-body">{TREE.map(n=><TreeNode key={n.id} node={n} activeModule={activeModule} onNavigate={onNavigate} parentModule={n.id as ModuleId}/>)}</div></aside>
 }
