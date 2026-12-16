@@ -17,7 +17,7 @@
 docker compose up --build -d
 ```
 
-3. افتح الواجهة على `http://localhost:8080`. واجهة API متاحة على `http://localhost:8000`، وتوثيقها على `http://localhost:8000/docs`.
+3. افتح الواجهة على `http://localhost:8080` (أو قيمة `FRONTEND_PORT` في `.env`). واجهة API متاحة على `http://localhost:8000`، وتوثيقها على `http://localhost:8000/docs`.
 
 تُطبّق ترحيلات قاعدة البيانات تلقائيًا عند بدء الـ Backend، ويُنشأ حساب المدير من قيم `ACCOUNTING_ADMIN_USER` و`ACCOUNTING_ADMIN_PASSWORD` في `.env`. تُحفظ بيانات PostgreSQL في volume باسم `postgres_data`.
 
