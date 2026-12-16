@@ -47,6 +47,15 @@ def _validate_assignable_role(role_id: int, actor: User, db: Session) -> Role:
         raise HTTPException(400, "الدور غير موجود")
     if role.name in ADMIN_ROLE_NAMES and not _is_system_admin(actor, db):
         raise HTTPException(403, "لا تملك صلاحية إسناد دور مدير النظام")
+    if not _is_system_admin(actor, db):
+        role_permissions = set(db.scalars(
+            select(Permission.code)
+            .join(RolePermission, RolePermission.permission_id == Permission.id)
+            .where(RolePermission.role_id == role.id)
+        ).all())
+        actor_permissions = user_permission_codes(actor.id, db)
+        if not role_permissions.issubset(actor_permissions):
+            raise HTTPException(403, "لا يمكنك إسناد دور يمنح صلاحيات تتجاوز صلاحياتك")
     return role
 
 
