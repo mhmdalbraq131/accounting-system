@@ -136,7 +136,7 @@ def list_vouchers(db: Session = Depends(get_db), user: User = Depends(get_curren
 @router.post("/{voucher_id}/post", response_model=VoucherOut)
 def post(voucher_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     require_permission(user, "vouchers.post", db)
-    voucher = db.get(Voucher, voucher_id)
+    voucher = db.scalar(select(Voucher).where(Voucher.id == voucher_id).with_for_update())
     if not voucher: raise HTTPException(status_code=404, detail="السند غير موجود")
     if user.branch_id is not None and voucher.branch_id not in (None, user.branch_id): raise HTTPException(status_code=403, detail="السند تابع لفرع آخر")
     try:
@@ -148,7 +148,7 @@ def post(voucher_id: int, db: Session = Depends(get_db), user: User = Depends(ge
 @router.post("/{voucher_id}/cancel", response_model=VoucherOut)
 def cancel(voucher_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     require_permission(user, "vouchers.cancel", db)
-    voucher = db.get(Voucher, voucher_id)
+    voucher = db.scalar(select(Voucher).where(Voucher.id == voucher_id).with_for_update())
     if not voucher: raise HTTPException(status_code=404, detail="السند غير موجود")
     if user.branch_id is not None and voucher.branch_id not in (None, user.branch_id): raise HTTPException(status_code=403, detail="السند تابع لفرع آخر")
     try:
