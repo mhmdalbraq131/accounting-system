@@ -177,6 +177,8 @@ def update_user(user_id: int, payload: UserUpdate, db: Session = Depends(get_db)
         raise HTTPException(403, "لا يمكنك نقل المستخدم إلى فرع آخر")
     if payload.role_id is not None:
         _validate_assignable_role(payload.role_id, current_user, db)
+    if payload.password and user_id != current_user.id and not _is_system_admin(current_user, db):
+        raise HTTPException(403, "تغيير كلمة مرور مستخدم آخر محصور بمدير النظام")
     target.username = payload.username
     target.full_name = payload.full_name
     target.branch_id = payload.branch_id
