@@ -80,7 +80,7 @@ function TreeNode({node,activeModule,onNavigate,parentModule,level=0}:{node:Node
  const has=!!node.children?.length;
  const [open,setOpen]=useState(level===0&&node.id===activeModule);
  const [selected,setSelected]=useState(false);
- useEffect(()=>{if(level===0&&node.id===activeModule)setOpen(true)},[activeModule,level,node.id]);
+ useEffect(()=>{if(level===0)setOpen(node.id===activeModule)},[activeModule,level,node.id]);
  const targetModule=node.module??parentModule??activeModule;
  const navigate=()=>{if(node.target)onNavigate(targetModule,node.target)};
  const toggle=()=>{if(has)setOpen(v=>!v)};
