@@ -106,8 +106,6 @@ def update_role_permissions(role_id: int, payload: RolePermissionsUpdate, db: Se
         raise HTTPException(404, "الدور غير موجود")
     if not _is_system_admin(user, db):
         raise HTTPException(403, "تعديل صلاحيات الأدوار محصور بمدير النظام")
-    if role.name in ADMIN_ROLE_NAMES and not _is_system_admin(user, db):
-        raise HTTPException(403, "لا يمكن تعديل صلاحيات دور مدير النظام")
     permissions = db.scalars(select(Permission).where(Permission.code.in_(payload.permission_codes))).all() if payload.permission_codes else []
     missing = sorted(set(payload.permission_codes) - {p.code for p in permissions})
     if missing:
