@@ -7,6 +7,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from app.accounting.journal_service import create_journal, UnbalancedJournalError, resolve_reversal_date
+from app.accounting.payment_journal import payment_journal_lines
 from app.auth import get_current_user, require_permission
 from app.db.session import get_db
 from app.models.account import Account
@@ -206,12 +207,9 @@ def post_payment(payment_id:int,db:Session=Depends(get_db),user:User=Depends(get
     if not _branch_ok(user,x.branch_id): raise HTTPException(403,"الدفعة تابعة لفرع آخر")
     if x.status!="draft": raise HTTPException(400,"لا يمكن ترحيل الدفعة بهذه الحالة")
     source=_account(db,x.source_account_id,user); target=_account(db,x.target_account_id,user)
-    # Cash/bank is the destination for receipts; the journal always debits
-    # the destination account and credits the source account.
-    debit_account, credit_account = target.id, source.id
     try:
         je=create_journal(db,entry_number=f"PAY-{x.payment_number}",entry_date=x.payment_date,description=x.description,created_by=user.id,branch_id=x.branch_id,status="posted",
-                          lines=[{"account_id":debit_account,"debit":x.amount,"credit":0},{"account_id":credit_account,"debit":0,"credit":x.amount}])
+                          lines=payment_journal_lines(x.payment_type, source.id, target.id, x.amount))
     except (ValueError,UnbalancedJournalError) as exc: raise HTTPException(400,str(exc))
     x.journal_entry_id=je.id; x.status="posted"
     db.add(AuditLog(user_id=user.id,action="post",entity_type="payment",entity_id=x.id,details=json.dumps({"journal_entry_id":je.id},ensure_ascii=False)))
@@ -287,13 +285,10 @@ def cancel_payment(payment_id:int,db:Session=Depends(get_db),user:User=Depends(g
         if not original:
             raise HTTPException(409,"القيد المرتبط بالدفعة غير موجود")
         source=_account(db,x.source_account_id,user); target=_account(db,x.target_account_id,user)
-        # Reverse the original entry exactly: debit the original source and
-        # credit the original destination.
-        debit_account, credit_account = source.id, target.id
         try:
             create_journal(db,entry_number=f"REV-PAY-{x.payment_number}",entry_date=resolve_reversal_date(db, original.entry_date, x.branch_id),description=f"عكس الدفعة {x.payment_number}",
                            created_by=user.id,branch_id=x.branch_id,status="posted",
-                           lines=[{"account_id":debit_account,"debit":x.amount,"credit":0},{"account_id":credit_account,"debit":0,"credit":x.amount}])
+                           lines=payment_journal_lines(x.payment_type, source.id, target.id, x.amount, reversal=True))
         except (ValueError,UnbalancedJournalError) as exc: raise HTTPException(400,str(exc))
     x.status="cancelled"
     db.add(AuditLog(user_id=user.id,action="cancel",entity_type="payment",entity_id=x.id,details=json.dumps({"payment_number":x.payment_number},ensure_ascii=False)))
