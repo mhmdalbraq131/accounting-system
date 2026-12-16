@@ -3,6 +3,8 @@ from getpass import getpass
 import os
 from pathlib import Path
 
+from sqlalchemy import select
+
 
 def _load_environment_files() -> None:
     candidates = (
@@ -22,8 +24,6 @@ def _load_environment_files() -> None:
 
 
 _load_environment_files()
-
-from sqlalchemy import select
 
 from app.auth import hash_password
 from app.db.session import SessionLocal
