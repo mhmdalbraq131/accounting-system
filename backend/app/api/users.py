@@ -156,8 +156,11 @@ def update_user(user_id: int, payload: UserUpdate, db: Session = Depends(get_db)
     target_is_admin = bool(ADMIN_ROLE_NAMES.intersection(user_role_names(target.id, db)))
     if target_is_admin and not _is_system_admin(current_user, db):
         raise HTTPException(403, "لا يمكنك تعديل حساب مدير النظام")
-    if user_id == current_user.id and (payload.role_id is not None or not payload.is_active):
-        raise HTTPException(400, "لا يمكنك تغيير دور حسابك أو تعطيله من هذه الشاشة")
+    if user_id == current_user.id:
+        current_role_ids = set(db.scalars(select(UserRole.role_id).where(UserRole.user_id == user_id)).all())
+        requested_role_ids = {payload.role_id} if payload.role_id is not None else set()
+        if requested_role_ids != current_role_ids or not payload.is_active:
+            raise HTTPException(400, "لا يمكنك تغيير دور حسابك أو تعطيله من هذه الشاشة")
     duplicate = db.scalar(select(User).where(User.username == payload.username, User.id != user_id))
     if duplicate:
         raise HTTPException(409, "اسم المستخدم مستخدم مسبقًا")
