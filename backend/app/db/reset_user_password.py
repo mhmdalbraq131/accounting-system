@@ -1,6 +1,27 @@
 import argparse
 from getpass import getpass
 import os
+from pathlib import Path
+
+
+def _load_environment_files() -> None:
+    candidates = (
+        Path.cwd() / ".env",
+        Path(__file__).resolve().parents[3] / ".env",
+        Path(__file__).resolve().parents[2] / ".env",
+    )
+    for env_path in candidates:
+        if not env_path.is_file():
+            continue
+        for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = (part.strip() for part in line.split("=", 1))
+            os.environ.setdefault(key, value)
+
+
+_load_environment_files()
 
 from sqlalchemy import select
 
@@ -25,6 +46,8 @@ def main() -> None:
     confirmation = getpass("Confirm new password: ")
     if len(password) < 12:
         raise SystemExit("Password must contain at least 12 characters.")
+    if len(password.encode("utf-8")) > 72:
+        raise SystemExit("Password must be no more than 72 UTF-8 bytes.")
     if password != confirmation:
         raise SystemExit("The passwords do not match.")
 
