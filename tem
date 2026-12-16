@@ -1,0 +1,10 @@
+[33m556b6f4[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m Fix local startup config and frontend build setup
+[33mdf1b7df[m fix: validate chart of accounts and prevent duplicate codes
+[33m0d31d5b[m fix: secure party updates and base statements on ledger accounts
+[33mcd44406[m fix: correctly block financial accounts belonging to another branch
+[33m403a829[m fix: repair voucher API source formatting
+[33m1feaa39[m fix: repair voucher service source formatting
+[33m0a6c7e2[m chore: review journal line validation
+[33m6226346[m refactor: use explicit sqlalchemy select for branch checks
+[33m7cedc4e[m fix: validate voucher number and prevent duplicates
+[33m4d8c2fa[m fix: strengthen journal validation

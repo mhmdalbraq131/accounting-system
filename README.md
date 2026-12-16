@@ -6,51 +6,37 @@
 
 النظام يحتوي على نواة محاسبية مزدوجة القيد، دليل حسابات، أطراف، سندات، مصروفات، قيود يومية يدوية، أبعاد محاسبية، فترات مالية، سجل تدقيق، تقارير مالية، إدارة فروع وصلاحيات، وواجهة عربية RTL.
 
-## التشغيل
+## التشغيل باستخدام Docker
 
-### 1. قاعدة البيانات
+يتطلب Docker Desktop مع Docker Compose.
 
-شغّل PostgreSQL عبر Docker:
-
-```bash
-docker compose up -d db
-```
-
-### 2. إعداد البيئة
-
-انسخ `.env.example` إلى `.env` وعدّل `DATABASE_URL` و`SECRET_KEY`.
-
-ولتهيئة حساب المدير استخدم:
-
-```text
-ACCOUNTING_ADMIN_USER=admin
-ACCOUNTING_ADMIN_PASSWORD=ضع_كلمة_مرور_قوية_هنا
-```
-
-### 3. تشغيل الـ Backend
-
-من مجلد `backend`:
+1. انسخ `.env.example` إلى `.env` من جذر المشروع، ثم غيّر `POSTGRES_PASSWORD` و`SECRET_KEY` و`ACCOUNTING_ADMIN_PASSWORD` إلى قيم قوية.
+2. ابنِ وشغّل النظام:
 
 ```bash
-python -m venv .venv
-# Windows PowerShell:
-.\.venv\Scripts\Activate.ps1
-pip install -e .
-alembic upgrade head
-python -m app.db.seed
-uvicorn app.main:app --reload --port 8000
+docker compose up --build -d
 ```
 
-### 4. تشغيل الواجهة
+3. افتح الواجهة على `http://localhost:8080`. واجهة API متاحة على `http://localhost:8000`، وتوثيقها على `http://localhost:8000/docs`.
 
-من مجلد `frontend`:
+تُطبّق ترحيلات قاعدة البيانات تلقائيًا عند بدء الـ Backend، ويُنشأ حساب المدير من قيم `ACCOUNTING_ADMIN_USER` و`ACCOUNTING_ADMIN_PASSWORD` في `.env`. تُحفظ بيانات PostgreSQL في volume باسم `postgres_data`.
+
+أوامر مفيدة:
 
 ```bash
-npm ci
-npm run dev
+docker compose logs -f
+docker compose down
 ```
 
-ثم افتح `http://localhost:5173`.
+لإيقاف النظام مع حذف بيانات قاعدة البيانات نهائيًا:
+
+```bash
+docker compose down -v
+```
+
+## التشغيل المحلي دون Docker
+
+يمكن تشغيل PostgreSQL منفردًا عبر `docker compose up -d db`، ثم تشغيل الـ Backend والواجهة محليًا. اضبط `DATABASE_URL` و`SECRET_KEY` وبيانات حساب المدير في `.env` قبل تشغيل Alembic وUvicorn وVite.
 
 ## المحاسبة
 
