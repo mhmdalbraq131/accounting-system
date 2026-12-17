@@ -77,7 +77,7 @@ function InterfacePreferences({settings,draft,onChange,userId,onAppearanceChange
  </section>;
 }
 
-function PersonalAppearance({userId,onAppearanceChange}:{userId?:number;onAppearanceChange?:(appearance:{accent:string;background:string}|null)=>void}){
+function PersonalAppearance({userId,onAppearanceChange}:{userId?:number;onAppearanceChange?:(appearance:{accent:string;background:string;fontWeight:string}|null)=>void}){
  const defaults={accent:"#d9b66f",background:"#f4f6f9",fontWeight:"600"};
  const accents=["#d9b66f","#2563eb","#0f9f6e","#7c3aed","#0891b2","#e11d48"];
  const backgrounds=["#f4f6f9","#eef4ff","#edf7f1","#fff7ed","#f5f0ff","#fdf2f8"];
