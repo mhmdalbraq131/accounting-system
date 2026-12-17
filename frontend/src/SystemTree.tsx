@@ -79,7 +79,6 @@ const TREE:Node[]=[
 function TreeNode({node,activeModule,onNavigate,parentModule,level=0}:{node:Node;activeModule:ModuleId;onNavigate:(m:ModuleId,t?:string)=>void;parentModule?:ModuleId;level?:number}){
  const has=!!node.children?.length;
  const [open,setOpen]=useState(level===0&&node.id===activeModule);
- const [selected,setSelected]=useState(false);
  useEffect(()=>{if(level===0)setOpen(node.id===activeModule)},[activeModule,level,node.id]);
  const targetModule=node.module??parentModule??activeModule;
  const navigate=()=>{if(node.target)onNavigate(targetModule,node.target)};
@@ -92,7 +91,7 @@ function TreeNode({node,activeModule,onNavigate,parentModule,level=0}:{node:Node
  return <div className="tree-node">
    <div className="tree-row-wrap" style={{paddingInlineStart:10+level*18}}>
      {has?<button type="button" className="tree-caret-btn" aria-label={(open?"طي ":"فتح ")+node.label} aria-expanded={open} onClick={toggle}>{open?"⌄":"‹"}</button>:<span className="tree-caret-spacer">•</span>}
-     <div role="treeitem" tabIndex={0} aria-selected={selected} className={"tree-row "+(node.id===activeModule?"active ":"")+(selected?"selected":"")} onClick={()=>{setSelected(true);if(node.target)navigate();else if(has)toggle();}} onKeyDown={onKeyDown}>
+     <div role="treeitem" tabIndex={0} aria-selected={node.id===activeModule} className={"tree-row "+(node.id===activeModule?"active":"")} onClick={()=>{if(node.target)navigate();else if(has)toggle();}} onKeyDown={onKeyDown}>
        <span>{node.label}</span>
      </div>
    </div>
