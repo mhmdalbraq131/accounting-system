@@ -36,7 +36,6 @@ button:disabled{cursor:not-allowed}
 
 .user-logo{width:38px;height:38px;border-radius:50%;object-fit:contain;background:#fff;border:1px solid #e5e7eb;padding:3px}.welcome .primary{white-space:nowrap}.settings-panel .settings-grid{margin-top:18px}
 
-[object Object]
 /* Final responsive and interaction hardening */
 .panel-head{flex-wrap:wrap;gap:12px}.welcome{gap:18px}.welcome>div{min-width:0}.welcome .primary{max-width:100%}.settings-grid input[type="checkbox"]{width:auto;max-width:none}.quick-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.form-actions button{min-height:40px}.tree-row{min-height:34px}.tree-row span:last-child{min-width:0;overflow-wrap:anywhere}.table-wrap{max-width:100%}.error-banner{margin:14px 0 0}.notice-banner{margin:14px 0 0}@media(max-width:760px){.topbar{height:auto;min-height:76px;flex-wrap:wrap;padding:14px}.topbar>div:first-child{min-width:0}.topbar h1{font-size:calc(var(--app-font-size) * 1.3571)}.topbar p{white-space:normal}.top-actions{margin-inline-start:auto}.welcome .primary{width:100%}.quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.form-actions button{flex:1 1 160px}}@media(max-width:430px){.quick-grid{grid-template-columns:1fr}.panel{padding:12px}.tree-row{font-size:calc(var(--app-font-size) * 0.7857)}.stats{gap:9px}.stat{padding:13px}.stat strong{font-size:calc(var(--app-font-size) * 1.4286)}}
 
