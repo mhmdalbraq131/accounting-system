@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -17,7 +17,7 @@ class UserCreate(BaseModel):
     username: str = Field(min_length=3, max_length=100)
     full_name: str = Field(min_length=1, max_length=200)
     password: str = Field(min_length=8, max_length=200)
-    email: str | None = Field(default=None, max_length=200)
+    email: EmailStr | None = None
     branch_id: int | None = None
     role_id: int | None = None
 
@@ -26,7 +26,7 @@ class UserUpdate(BaseModel):
     username: str = Field(min_length=3, max_length=100)
     full_name: str = Field(min_length=1, max_length=200)
     password: str | None = Field(default=None, min_length=8, max_length=200)
-    email: str | None = Field(default=None, max_length=200)
+    email: EmailStr | None = None
     branch_id: int | None = None
     role_id: int | None = None
     is_active: bool = True
@@ -134,6 +134,9 @@ def create_user(payload: UserCreate, db: Session = Depends(get_db), user: User =
     require_permission(user, "users.manage", db)
     if db.scalar(select(User).where(User.username == payload.username)):
         raise HTTPException(409, "اسم المستخدم مستخدم مسبقًا")
+    normalized_email = str(payload.email).strip().lower() if payload.email else None
+    if normalized_email and db.scalar(select(User).where(User.email == normalized_email)):
+        raise HTTPException(409, "البريد الإلكتروني مستخدم مسبقًا")
     if payload.branch_id is not None and not db.get(Branch, payload.branch_id):
         raise HTTPException(400, "الفرع غير موجود")
     if user.branch_id is not None and payload.branch_id != user.branch_id:
@@ -144,6 +147,7 @@ def create_user(payload: UserCreate, db: Session = Depends(get_db), user: User =
     data = payload.model_dump()
     data.pop("role_id")
     password = data.pop("password")
+    data["email"] = normalized_email
     new_user = User(**data, password_hash=hash_password(password))
     db.add(new_user)
     db.flush()
@@ -174,6 +178,9 @@ def update_user(user_id: int, payload: UserUpdate, db: Session = Depends(get_db)
     duplicate = db.scalar(select(User).where(User.username == payload.username, User.id != user_id))
     if duplicate:
         raise HTTPException(409, "اسم المستخدم مستخدم مسبقًا")
+    normalized_email = str(payload.email).strip().lower() if payload.email else None
+    if normalized_email and db.scalar(select(User).where(User.email == normalized_email, User.id != user_id)):
+        raise HTTPException(409, "البريد الإلكتروني مستخدم مسبقًا")
     if payload.branch_id is not None and not db.get(Branch, payload.branch_id):
         raise HTTPException(400, "الفرع غير موجود")
     if current_user.branch_id is not None and payload.branch_id != current_user.branch_id:
@@ -184,7 +191,7 @@ def update_user(user_id: int, payload: UserUpdate, db: Session = Depends(get_db)
         raise HTTPException(403, "تغيير كلمة مرور مستخدم آخر محصور بمدير النظام")
     target.username = payload.username
     target.full_name = payload.full_name
-    target.email = payload.email.strip() if payload.email and payload.email.strip() else None
+    target.email = normalized_email
     target.branch_id = payload.branch_id
     target.is_active = payload.is_active
     if payload.password:

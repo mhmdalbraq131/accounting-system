@@ -71,7 +71,7 @@ export type HajjQuota = { id:number; name_ar:string; season:string; supplier_id:
 export type ServiceOrder = { id:number; service_type:string; reference_no:string; service_date:string; description:string; details:Record<string,unknown>|null; pilgrim_id:number|null; customer_id:number|null; agent_id:number|null; supplier_id:number|null; sale_price:string; supplier_cost:string; paid_amount:string; remaining_amount:string; profit:string; status:string; journal_entry_id:number|null; created_by:number|null; branch_id:number|null; created_at:string; posted_at:string|null; supplier_paid_amount?:string };
 export type Role = { id:number; name:string; is_active:boolean };
 export type Permission = { id:number; code:string; name_ar:string };
-export type ManagedUser = { id:number; username:string; full_name:string; branch_id:number|null; is_active:boolean; role_names:string[]; permission_codes:string[] };
+export type ManagedUser = { id:number; username:string; full_name:string; email:string|null; branch_id:number|null; is_active:boolean; role_names:string[]; permission_codes:string[] };
 
 const queryParams = (params?:ReportParams) => { const q = new URLSearchParams(); if(params?.from_date) q.set("from_date",params.from_date); if(params?.to_date) q.set("to_date",params.to_date); const s=q.toString(); return s?`?${s}`:""; };
 

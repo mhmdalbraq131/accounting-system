@@ -70,3 +70,22 @@ docs/       التوثيق وقواعد المحاسبة
 - تخصيص المدفوعات على الفواتير والتحقق من الطرف والرصيد.
 - الأبعاد المحاسبية ومراكز التكلفة والفترات المحاسبية وسجل التدقيق.
 - القيود اليومية اليدوية والمصروفات مع دورة مسودة/ترحيل/إلغاء.
+
+## إعداد البريد واستعادة كلمة المرور
+
+تستخدم ميزة استعادة كلمة المرور إعدادات SMTP التالية في ملف `.env` بجانب `docker-compose.yml`:
+
+```dotenv
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USERNAME=your-account@gmail.com
+SMTP_PASSWORD=your-google-app-password
+SMTP_FROM_EMAIL=your-account@gmail.com
+SMTP_USE_TLS=true
+PASSWORD_RESET_BASE_URL=https://your-domain.example
+```
+
+- في Gmail استخدم **App Password** بعد تفعيل التحقق بخطوتين، ولا تستخدم كلمة مرور حساب Google العادية.
+- لا تضع بيانات SMTP الحقيقية في Git أو في `.env.example`.
+- يجب أن يشير `PASSWORD_RESET_BASE_URL` إلى عنوان الواجهة الذي يستطيع المستخدم فتحه.
+- إذا لم تُضبط إعدادات SMTP، فلن يتم إرسال رسائل استعادة كلمة المرور. يجب اختبار إرسال رسالة فعلية بعد ضبط الإعدادات وقبل تفعيل الميزة للمستخدمين.
