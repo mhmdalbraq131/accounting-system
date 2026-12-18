@@ -1,14 +1,15 @@
 from datetime import datetime, timedelta, timezone
 import hashlib
+import hmac
 import logging
 import secrets
 import smtplib
 from email.message import EmailMessage
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from jose import JWTError, jwt
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import case, delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.auth import (
@@ -22,6 +23,7 @@ from app.auth import (
 from app.core.config import settings
 from app.db.session import get_db
 from app.models.audit_log import AuditLog
+from app.models.login_attempt import LoginAttempt
 from app.models.password_reset_token import PasswordResetToken
 from app.models.user import User
 
@@ -47,11 +49,97 @@ def _token_digest(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+LOGIN_FAILURE_LIMIT = 8
+LOGIN_FAILURE_WINDOW = timedelta(minutes=15)
+LOGIN_LOCK_DURATION = timedelta(minutes=5)
+
+
+def _login_attempt_key(username: str) -> str:
+    normalized = username.strip().casefold()
+    return hmac.new(
+        settings.secret_key.encode("utf-8"),
+        normalized.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def _aware_utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+def _login_locked_until(db: Session, key_hash: str, now: datetime) -> datetime | None:
+    attempt = db.get(LoginAttempt, key_hash)
+    if not attempt or not attempt.locked_until:
+        return None
+    locked_until = _aware_utc(attempt.locked_until)
+    return locked_until if locked_until > now else None
+
+
+def _record_login_failure(db: Session, key_hash: str, now: datetime) -> None:
+    dialect = db.get_bind().dialect.name
+    if dialect == "postgresql":
+        from sqlalchemy.dialects.postgresql import insert
+    elif dialect == "sqlite":
+        from sqlalchemy.dialects.sqlite import insert
+    else:
+        raise RuntimeError(f"Unsupported database dialect for login throttling: {dialect}")
+
+    window_expired = LoginAttempt.window_started_at <= now - LOGIN_FAILURE_WINDOW
+    next_count = case((window_expired, 1), else_=LoginAttempt.failed_attempts + 1)
+    next_window = case((window_expired, now), else_=LoginAttempt.window_started_at)
+    next_lock = case(
+        (window_expired, None),
+        (next_count >= LOGIN_FAILURE_LIMIT, now + LOGIN_LOCK_DURATION),
+        else_=LoginAttempt.locked_until,
+    )
+    statement = insert(LoginAttempt).values(
+        key_hash=key_hash,
+        failed_attempts=1,
+        window_started_at=now,
+        locked_until=None,
+        updated_at=now,
+    )
+    statement = statement.on_conflict_do_update(
+        index_elements=[LoginAttempt.key_hash],
+        set_={
+            "failed_attempts": next_count,
+            "window_started_at": next_window,
+            "locked_until": next_lock,
+            "updated_at": now,
+        },
+    )
+    db.execute(statement)
+    db.commit()
+
+
+def _clear_login_failures(db: Session, key_hash: str) -> None:
+    db.execute(delete(LoginAttempt).where(LoginAttempt.key_hash == key_hash))
+    db.commit()
+
+
 @router.post("/login")
-def login(payload: LoginRequest, db: Session = Depends(get_db)) -> dict[str, str]:
+def login(
+    payload: LoginRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    now = datetime.now(timezone.utc)
+    attempt_key = _login_attempt_key(payload.username)
+    locked_until = _login_locked_until(db, attempt_key, now)
+    if locked_until:
+        retry_after = max(1, int((locked_until - now).total_seconds()) + 1)
+        raise HTTPException(
+            status_code=429,
+            detail="محاولات تسجيل الدخول كثيرة. حاول بعد قليل.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     user = db.scalar(select(User).where(User.username == payload.username))
     if not user or not user.is_active or not verify_password(payload.password, user.password_hash):
+        _record_login_failure(db, attempt_key, now)
         raise HTTPException(status_code=401, detail="اسم المستخدم أو كلمة المرور غير صحيحة")
+
+    _clear_login_failures(db, attempt_key)
     return {"access_token": create_access_token(user.id), "token_type": "bearer"}
 
 
