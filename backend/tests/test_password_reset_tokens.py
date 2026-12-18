@@ -48,6 +48,9 @@ def _seed_token(db: Session, *, expires_at: datetime | None = None) -> tuple[Use
         )
     )
     db.commit()
+    stored_hash = db.query(PasswordResetToken).filter_by(user_id=user.id).one().token_hash
+    assert stored_hash == _token_digest(raw_token)
+    assert stored_hash != raw_token
     return user, raw_token
 
 
