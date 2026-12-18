@@ -56,6 +56,7 @@ def temporary_postgres_url():
 def _upgrade(database_url: str, revision: str) -> None:
     environment = os.environ.copy()
     environment["DATABASE_URL"] = database_url
+    environment.setdefault("SECRET_KEY", "test-only-secret-key-not-for-production")
     subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", revision],
         cwd=BACKEND_DIR,
@@ -319,6 +320,7 @@ def test_schema_readiness_validator_accepts_current_revision(temporary_postgres_
     _upgrade(temporary_postgres_url, "head")
     environment = os.environ.copy()
     environment["DATABASE_URL"] = temporary_postgres_url
+    environment.setdefault("SECRET_KEY", "test-only-secret-key-not-for-production")
     subprocess.run(
         [
             sys.executable,
