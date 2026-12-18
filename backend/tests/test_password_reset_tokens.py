@@ -90,7 +90,7 @@ def test_unknown_password_reset_token_is_rejected(db: Session) -> None:
     with pytest.raises(HTTPException) as error:
         reset_password(
             ResetPasswordRequest(
-                token="not-a-valid-reset-token",
+                token="not-a-valid-reset-token-with-enough-length",
                 new_password="NewSecurePass123",
             ),
             db,
