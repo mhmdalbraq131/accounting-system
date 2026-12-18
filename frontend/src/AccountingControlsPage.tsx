@@ -14,7 +14,7 @@ export default function AccountingControlsPage(){
   async function addPeriod(e:React.FormEvent){e.preventDefault();try{await createFiscalPeriod({name:periodName,start_date:start,end_date:end});setPeriodName("");setStart("");setEnd("");await load()}catch(e){setError(e instanceof Error?e.message:"تعذر إضافة الفترة")}}
   async function close(id:number){try{await closeFiscalPeriod(id);await load()}catch(e){setError(e instanceof Error?e.message:"تعذر إغلاق الفترة")}}
   async function disableDimension(id:number){try{await disableAccountingDimension(id);await load()}catch(e){setError(e instanceof Error?e.message:"تعذر تعطيل البعد")}}
-  return <div className="page-stack" dir="rtl">
+  return <div className="page-stack">
     <div className="panel"><div className="panel-head"><div><h2>الضبط المحاسبي</h2><p>أبعاد محاسبية وفترات مالية وسجل تدقيق، مستوحاة من ممارسات ERPNext.</p></div></div>{error&&<div className="error-banner">{error}</div>}
       <div className="grid-2">
         <form className="card" onSubmit={addDimension}><h3>مركز تكلفة / بُعد محاسبي</h3><label>الرمز<input value={code} onChange={e=>setCode(e.target.value)} required/></label><label>الاسم<input value={name} onChange={e=>setName(e.target.value)} required/></label><button className="primary">إضافة البعد</button></form>

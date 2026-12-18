@@ -21,6 +21,8 @@ docker compose up --build -d
 
 تُطبّق ترحيلات قاعدة البيانات تلقائيًا عند بدء الـ Backend، ويُنشأ حساب المدير من قيم `ACCOUNTING_ADMIN_USER` و`ACCOUNTING_ADMIN_PASSWORD` في `.env`. تُحفظ بيانات PostgreSQL في volume باسم `postgres_data`.
 
+يفحص `/health` أن عملية API تعمل، بينما يفحص `/ready` اتصال قاعدة البيانات وتطابق مخططها مع أحدث ترحيلات Alembic. ولا يبدأ Docker Compose خدمة الواجهة قبل جاهزية الـ Backend.
+
 أوامر مفيدة:
 
 ```bash
@@ -36,7 +38,12 @@ docker compose down -v
 
 ## التشغيل المحلي دون Docker
 
-يمكن تشغيل PostgreSQL منفردًا عبر `docker compose up -d db`، ثم تشغيل الـ Backend والواجهة محليًا. اضبط `DATABASE_URL` و`SECRET_KEY` وبيانات حساب المدير في `.env` قبل تشغيل Alembic وUvicorn وVite.
+يمكن تشغيل PostgreSQL منفردًا عبر `docker compose up -d db`، ثم تشغيل الـ Backend والواجهة محليًا. اضبط `DATABASE_URL` و`SECRET_KEY` وبيانات حساب المدير في `.env`، وطبّق الترحيلات قبل تشغيل Uvicorn:
+
+```powershell
+cd backend
+alembic upgrade head
+```
 
 ## المحاسبة
 

@@ -1,50 +1,54 @@
-from sqlalchemy import inspect, text, select
-from app.db.base import Base
-from app.db.session import SessionLocal
-from app.models.account import Account
-from app.db.session import engine
+from pathlib import Path
+
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from sqlalchemy import inspect, select, text
+from sqlalchemy.engine import Connection
+
 from app import models  # noqa: F401
+from app.db.base import Base
+from app.db.session import SessionLocal, engine
+from app.models.account import Account
+
+
+def validate_database_migrations(connection: Connection) -> None:
+    config = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
+    expected_revisions = set(ScriptDirectory.from_config(config).get_heads())
+    if not inspect(connection).has_table("alembic_version"):
+        raise RuntimeError("Alembic version table is missing")
+
+    applied_revisions = set(connection.execute(text("SELECT version_num FROM alembic_version")).scalars())
+    if applied_revisions != expected_revisions:
+        raise RuntimeError(
+            f"Database migrations are not current: expected {sorted(expected_revisions)}, "
+            f"found {sorted(applied_revisions)}"
+        )
+
+
+def validate_database_schema() -> None:
+    with engine.connect() as connection:
+        validate_database_migrations(connection)
+        inspector = inspect(connection)
+        existing_tables = set(inspector.get_table_names())
+        missing_tables = set(Base.metadata.tables) - existing_tables
+        missing_columns = {
+            table_name: {column.name for column in table.columns} - {
+                column["name"] for column in inspector.get_columns(table_name)
+            }
+            for table_name, table in Base.metadata.tables.items()
+            if table_name in existing_tables
+        }
+        missing_columns = {table: columns for table, columns in missing_columns.items() if columns}
+        if missing_tables or missing_columns:
+            raise RuntimeError(
+                f"Database schema does not match the models: missing tables={sorted(missing_tables)}, "
+                f"missing columns={missing_columns}"
+            )
 
 
 def ensure_schema_compatibility() -> None:
-    """
-    Safely bring older local databases forward without deleting existing data.
-
-    The project currently uses SQLAlchemy models without a migration runner.
-    create_all() handles missing tables; the explicit ALTER statements handle
-    columns added to tables that already existed in older installations.
-    """
-    Base.metadata.create_all(bind=engine)
-
-    inspector = inspect(engine)
-    dialect = engine.dialect.name
-
-    required_columns = {
-        "program_bookings": {
-            "supplier_paid_amount": "NUMERIC(18, 2) NOT NULL DEFAULT 0",
-            "journal_entry_id": "INTEGER",
-        },
-        "travel_programs": {
-            "supplier_id": "INTEGER",
-        },
-        "vouchers": {
-            "beneficiary_name": "VARCHAR(200)",
-        },
-    }
-
-    with engine.begin() as connection:
-        for table, columns in required_columns.items():
-            if not inspector.has_table(table):
-                continue
-            existing = {column["name"] for column in inspect(connection).get_columns(table)}
-            for column, definition in columns.items():
-                if column in existing:
-                    continue
-                if dialect == "sqlite":
-                    connection.execute(text(f'ALTER TABLE "{table}" ADD COLUMN "{column}" {definition}'))
-                else:
-                    connection.execute(text(f'ALTER TABLE "{table}" ADD COLUMN "{column}" {definition}'))
-
+    """Verify Alembic has prepared the schema before seeding standard accounts."""
+    validate_database_schema()
     _ensure_default_chart_of_accounts()
 
 

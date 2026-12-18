@@ -14,7 +14,7 @@ export default function ArApPage({target}:{target?:string}){
  async function act(fn:()=>Promise<any>){setBusy(true);setMsg("");try{await fn();await load();setMsg("تم تنفيذ العملية بنجاح")}catch(e){setMsg(e instanceof Error?e.message:"تعذر تنفيذ العملية")}finally{setBusy(false)}}
  const customers=parties.filter(p=>["customer","agent"].includes(p.party_type)),suppliers=parties.filter(p=>["supplier","agent"].includes(p.party_type));
  const receivable=accounts.filter(a=>["asset","liability"].includes(a.account_type)),income=accounts.filter(a=>["revenue","expense","cost_of_service"].includes(a.account_type));
- return <div className="panel" dir="rtl">
+ return <div className="panel">
   <div className="panel-head"><div><span className="eyebrow">الذمم والمدفوعات</span><h3>الحسابات المدينة والدائنة</h3><p>فواتير العملاء والموردين، القبض والصرف والتخصيص والمتأخرات.</p></div></div>
   {msg&&<div className="notice">{msg}</div>}
   <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:14}}><button data-nav="الفواتير" className={tab==="invoices"?"primary":"secondary"} onClick={()=>setTab("invoices")}>الفواتير</button><button data-nav="المدفوعات" className={tab==="payments"?"primary":"secondary"} onClick={()=>setTab("payments")}>المدفوعات</button><button data-nav="أعمار الذمم" className={tab==="aging"?"primary":"secondary"} onClick={()=>setTab("aging")}>أعمار الذمم</button></div>

@@ -9,6 +9,13 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60
     app_env: str = "development"
     cors_origins: str = "http://localhost:5173"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = ""
+    smtp_use_tls: bool = True
+    password_reset_base_url: str = "http://localhost:8080"
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

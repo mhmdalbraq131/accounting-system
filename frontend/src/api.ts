@@ -1,27 +1,63 @@
+import { translateMessage } from "./i18n";
+
 const API_HOST = window.location.hostname === "localhost" ? "127.0.0.1" : window.location.hostname;
 const API_BASE = (import.meta.env.VITE_API_URL || `${window.location.protocol}//${API_HOST}:8000/api/v1`).replace(/\/$/, "");
+const API_TIMEOUT_MS = 30_000;
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = sessionStorage.getItem("accounting_token") || localStorage.getItem("accounting_token");
   const headers = new Headers(options.headers);
   headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, API_TIMEOUT_MS);
+  const abortFromCaller = () => controller.abort(options.signal?.reason);
+  if (options.signal?.aborted) abortFromCaller();
+  else options.signal?.addEventListener("abort", abortFromCaller, { once: true });
+
   let response: Response;
   try {
-    response = await fetch(`${API_BASE}${path}`, { ...options, headers });
-  } catch (error) {
-    const reason = error instanceof Error && error.message ? ` (${error.message})` : "";
-    throw new Error(`تعذر الاتصال بخادم API أثناء طلب ${path}. العنوان: ${API_BASE}${reason}`);
+    try {
+      response = await fetch(`${API_BASE}${path}`, { ...options, headers, signal: controller.signal });
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+      if (timedOut) throw new Error(translateMessage(`انتهت مهلة الاتصال بخادم API بعد ${API_TIMEOUT_MS / 1000} ثانية.`));
+      const reason = error instanceof Error && error.message ? ` (${error.message})` : "";
+      throw new Error(translateMessage(`تعذر الاتصال بخادم API أثناء طلب ${path}. العنوان: ${API_BASE}${reason}`));
+    }
+    if (!response.ok) {
+      let detail = "";
+      try {
+        const body = await response.json();
+        detail = typeof body.detail === "string" ? body.detail : "";
+      } catch {
+        // Proxies may return an HTML error page instead of JSON.
+      }
+
+      let message = detail || `تعذر تنفيذ العملية (${response.status})`;
+      if (response.status === 401 && path !== "/auth/login") message = "انتهت جلسة الدخول. سجّل الدخول مرة أخرى.";
+      else if (response.status === 403) message = `ليس لديك صلاحية لتنفيذ هذه العملية. (${message})`;
+      else if (response.status === 404) message = `المسار المطلوب غير موجود في خادم API: ${path}`;
+      else if (response.status === 500) message = "حدث خطأ داخلي في الخادم أثناء تنفيذ الطلب.";
+      else if (response.status === 502) message = "تعذر الوصول إلى خادم التطبيق عبر البوابة (502).";
+      else if (response.status === 503) message = "الخدمة غير جاهزة مؤقتًا (503). تحقق من جاهزية الخادم وقاعدة البيانات.";
+      else if (response.status === 504) message = "انتهت مهلة استجابة الخادم الوسيط (504).";
+      throw new Error(translateMessage(message));
+    }
+    try {
+      return await response.json() as T;
+    } catch (error) {
+      if (timedOut) throw new Error(translateMessage(`انتهت مهلة الاتصال بخادم API بعد ${API_TIMEOUT_MS / 1000} ثانية.`));
+      throw error;
+    }
+  } finally {
+    clearTimeout(timeoutId);
+    options.signal?.removeEventListener("abort", abortFromCaller);
   }
-  if (!response.ok) {
-    let message = `تعذر تنفيذ العملية (${response.status})`;
-    try { const body = await response.json(); message = body.detail ?? message; } catch { /* ignore */ }
-    if (response.status === 401) message = "انتهت جلسة الدخول. سجّل الدخول مرة أخرى.";
-    else if (response.status === 403) message = `ليس لديك صلاحية لتنفيذ هذه العملية. (${message})`;
-    else if (response.status === 404) message = `المسار المطلوب غير موجود في خادم API: ${path}`;
-    throw new Error(message);
-  }
-  return response.json() as Promise<T>;
 }
 
 export type Setting = { key:string; value:string; value_type:string; category:string; description_ar:string|null; is_editable:boolean };
@@ -125,6 +161,8 @@ export const createExpense=(payload:any)=>api<any>("/expenses",{method:"POST",bo
 export const postExpense=(id:number)=>api<any>(`/expenses/${id}/post`,{method:"POST"});
 export const cancelExpense=(id:number)=>api<any>(`/expenses/${id}/cancel`,{method:"POST"});
 export const login=(username:string,password:string)=>api<{access_token:string;token_type:string}>("/auth/login",{method:"POST",body:JSON.stringify({username,password})});
+export const forgotPassword=(email:string)=>api<{detail:string}>("/auth/forgot-password",{method:"POST",body:JSON.stringify({email})});
+export const resetPassword=(token:string,new_password:string)=>api<{detail:string}>("/auth/reset-password",{method:"POST",body:JSON.stringify({token,new_password})});
 
 
 export type AccountingDimension = { id:number; dimension_type:string; code:string; name_ar:string; branch_id:number|null; is_active:boolean };

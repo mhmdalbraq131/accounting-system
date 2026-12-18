@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import {LanguageSwitch} from "./i18n";
 import {
   createBranch, createCurrency, createRate, createUser, getAccounts, getBranches, getCurrencies,
   getPermissions, getRolePermissions, getRoles, getSettings, getUsers, setBaseCurrency, updateBranch,
@@ -14,7 +15,7 @@ const emptyBranch:BranchForm={code:"",name_ar:"",address:"",phone:"",is_main:fal
 const emptyUser:UserForm={username:"",full_name:"",password:"",branch_id:"",role_id:"",is_active:true};
 const SUGGESTED=[{code:"YER",name_ar:"الريال اليمني",symbol:"ر.ي"},{code:"SAR",name_ar:"الريال السعودي",symbol:"ر.س"},{code:"USD",name_ar:"الدولار الأمريكي",symbol:"$"}];
 
-export default function SettingsPage({onOpenExtraService,onBrandingChange,target}:{onOpenExtraService?:(kind:ExtraService)=>void;onBrandingChange?:(branding:{name:string;logo:string;phone:string;address:string})=>void;target?:string}={}){
+export default function SettingsPage({onOpenExtraService,onBrandingChange,target,userKey}:{onOpenExtraService?:(kind:ExtraService)=>void;onBrandingChange?:(branding:{name:string;logo:string;phone:string;address:string})=>void;target?:string;userKey?:string}={}){
  const [tab,setTab]=useState("general"),[settings,setSettings]=useState<Setting[]>([]),[draft,setDraft]=useState<Record<string,string>>({}),[accounts,setAccounts]=useState<any[]>([]),[branches,setBranches]=useState<any[]>([]),[users,setUsers]=useState<ManagedUser[]>([]),[roles,setRoles]=useState<Role[]>([]),[permissions,setPermissions]=useState<Permission[]>([]),[currencies,setCurrencies]=useState<any[]>([]),[error,setError]=useState(""),[message,setMessage]=useState(""),[saving,setSaving]=useState(false);
  async function refresh(){try{const s=await getSettings();setSettings(s);setDraft(Object.fromEntries(s.map(x=>[x.key,x.value])));setError("");}catch(e){setError(e instanceof Error?e.message:"تعذر تحميل إعدادات النظام");}}
  async function loadAccounts(){try{setAccounts(await getAccounts());}catch(e){setError(e instanceof Error?e.message:"تعذر تحميل الحسابات");}}
@@ -24,11 +25,11 @@ export default function SettingsPage({onOpenExtraService,onBrandingChange,target
  useEffect(()=>{void refresh();},[]);
  useEffect(()=>{if(tab==="accounts")void loadAccounts();if(tab==="branches")void loadBranches();if(tab==="users"||tab==="roles")void loadUsersAndRoles();if(tab==="currencies")void refreshCurrencies().catch(e=>setError(e instanceof Error?e.message:"تعذر تحميل العملات"));},[tab]);
 useEffect(()=>{const map:Record<string,string>={"الإعدادات العامة":"general","ربط الحسابات":"accounts","الفروع":"branches","المستخدمون":"users","الأدوار والصلاحيات":"roles","العملات":"currencies","الخدمات الإضافية":"extras"};const next=map[target||""];if(next)setTab(next)},[target]);
-useEffect(()=>{if(!Object.keys(draft).length)return;const root=document.documentElement;root.dataset.theme=draft.theme==="dark"?"dark":"light";root.style.setProperty("--app-font-family",draft.font_family||"Segoe UI");root.style.setProperty("--app-font-size",(Number(draft.font_size)||14)+"px");root.style.setProperty("--app-font-scale",String((Number(draft.font_size)||14)/14));root.dir=draft.rtl==="false"?"ltr":"rtl";root.lang=draft.language==="en"?"en":"ar";},[draft.theme,draft.font_family,draft.font_size,draft.rtl,draft.language]);
+useEffect(()=>{if(!Object.keys(draft).length)return;const root=document.documentElement;root.dataset.theme=draft.theme==="dark"?"dark":"light";root.style.setProperty("--app-font-family",draft.font_family||"Segoe UI");root.style.setProperty("--app-font-size",(Number(draft.font_size)||14)+"px");root.style.setProperty("--app-font-scale",String((Number(draft.font_size)||14)/14));},[draft.theme,draft.font_family,draft.font_size,draft.rtl,draft.language]);
  const grouped=useMemo(()=>settings.reduce<Record<string,Setting[]>>((acc,s)=>{(acc[s.category]??=[]).push(s);return acc;},{}),[settings]);
  function setDraftValue(key:string,value:string){setDraft(d=>({...d,[key]:value}));setMessage("");setError("");}
  async function saveAllSettings(){
-   const changed=Object.fromEntries(settings.filter(s=>s.is_editable&&draft[s.key]!==s.value).map(s=>[s.key,draft[s.key]??""]));
+   const changed=Object.fromEntries(settings.filter(s=>s.is_editable&&s.key!=="language"&&s.key!=="rtl"&&draft[s.key]!==s.value).map(s=>[s.key,draft[s.key]??""]));
    if(!Object.keys(changed).length){setMessage("لا توجد تغييرات جديدة لحفظها");return;}
    setSaving(true);setError("");setMessage("");
    try{
@@ -46,7 +47,8 @@ useEffect(()=>{if(!Object.keys(draft).length)return;const root=document.document
   {(error||message)&&<div className={error?"error-banner":"notice-banner"}>{error||message}</div>}
   <div className="quick-grid" style={{marginBottom:20}}>{tabs.map(([v,l])=><button data-nav={l} className={tab===v?"quick-btn active":"quick-btn"} key={v} onClick={()=>{setTab(v);setMessage("");setError("");}}><b>{l}</b><small>إدارة كاملة</small></button>)}</div>
   {tab==="general"&&<>{Object.entries(grouped).filter(([category])=>["company","financial","travel"].includes(category)).map(([category,items])=><section className="panel settings-panel" key={category}><div className="panel-head"><div><h3>{groupLabel(category)}</h3><p>عدّل البيانات المطلوبة ثم اضغط «حفظ التغييرات» مرة واحدة لحفظ جميع التعديلات.</p></div></div><div className="settings-grid">{items.filter(s=>!ACCOUNT_KEYS.has(s.key)&&s.key!=="currency").map(s=><SettingField key={s.key} setting={s} accounts={[]} value={draft[s.key]??""} onChange={v=>setDraftValue(s.key,v)}/>)}</div></section>)}</>}
-  {tab==="general"&&<InterfacePreferences settings={settings} draft={draft} onChange={setDraftValue}/>}\n  {tab==="accounts"&&<section className="panel"><div className="panel-head"><div><h3>ربط الحسابات الافتراضية</h3><p>يمكنك تعديل الروابط ثم الضغط على زر «حفظ التغييرات» أعلاه.</p></div></div><div className="settings-grid">{settings.filter(s=>ACCOUNT_KEYS.has(s.key)).map(s=><SettingField key={s.key} setting={s} accounts={accounts} value={draft[s.key]??""} onChange={v=>setDraftValue(s.key,v)}/>)}</div></section>}
+  {tab==="general"&&<InterfacePreferences settings={settings} draft={draft} userKey={userKey} onChange={setDraftValue}/>}
+  {tab==="accounts"&&<section className="panel"><div className="panel-head"><div><h3>ربط الحسابات الافتراضية</h3><p>يمكنك تعديل الروابط ثم الضغط على زر «حفظ التغييرات» أعلاه.</p></div></div><div className="settings-grid">{settings.filter(s=>ACCOUNT_KEYS.has(s.key)).map(s=><SettingField key={s.key} setting={s} accounts={accounts} value={draft[s.key]??""} onChange={v=>setDraftValue(s.key,v)}/>)}</div></section>}
   {tab==="branches"&&<BranchesTab branches={branches} onSaved={loadBranches} onError={setError} onMessage={setMessage}/>}
   {tab==="users"&&<UsersTab users={users} branches={branches} roles={roles} onSaved={loadUsersAndRoles} onError={setError} onMessage={setMessage}/>}
   {tab==="roles"&&<RolesTab roles={roles} permissions={permissions} setPermissions={setPermissions} onError={setError} onMessage={setMessage}/>}
@@ -62,14 +64,14 @@ function SettingField({setting,accounts,value,onChange}:{setting:Setting;account
 
 function SimpleTable({rows,columns,labels,actions,format}:{rows:any[];columns:string[];labels:Record<string,string>;actions?:(row:any)=>React.ReactNode;format?:(column:string,row:any)=>string|undefined}){return <div className="table-wrap"><table><thead><tr>{columns.map(c=><th key={c}>{labels[c]||c}</th>)}{actions&&<th>إجراء</th>}</tr></thead><tbody>{rows.map((r,i)=><tr key={r.id??i}>{columns.map(c=><td key={c}>{format?.(c,r)??r[c]??"—"}</td>)}{actions&&<td>{actions(r)}</td>}</tr>)}</tbody></table></div>}
 
-function InterfacePreferences({settings,draft,onChange}:{settings:Setting[];draft:Record<string,string>;onChange:(key:string,value:string)=>void}){
+function InterfacePreferences({settings,draft,onChange,userKey}:{settings:Setting[];draft:Record<string,string>;onChange:(key:string,value:string)=>void;userKey?:string}){
  const get=(key:string, fallback:string)=>draft[key]??settings.find(s=>s.key===key)?.value??fallback;
  return <section className="panel settings-panel">
-   <div className="panel-head"><div><h3>تخصيص الواجهة</h3><p>تظهر تغييرات المظهر والخط والحجم والاتجاه فورًا على الشاشة. اضغط «حفظ التغييرات» لتثبيتها في النظام.</p></div></div>
+   <div className="panel-head"><div><h3>تخصيص الواجهة</h3><p>تُطبّق تغييرات المظهر والخط والحجم فورًا. يتحدد اتجاه الواجهة تلقائيًا حسب اللغة.</p></div></div>
    <div className="settings-grid" style={{marginTop:18}}>
      <label><span>المظهر</span><select value={get("theme","light")} onChange={e=>onChange("theme",e.target.value)}><option value="light">فاتح</option><option value="dark">داكن</option></select></label>
-     <label><span>لغة الواجهة</span><select value={get("language","ar")} onChange={e=>onChange("language",e.target.value)}><option value="ar">العربية</option><option value="en">English</option></select></label>
-     <label><span>اتجاه الواجهة</span><select value={get("rtl","true")} onChange={e=>onChange("rtl",e.target.value)}><option value="true">من اليمين إلى اليسار (RTL)</option><option value="false">من اليسار إلى اليمين (LTR)</option></select></label>
+     <div className="locale-setting"><span>لغة الواجهة</span><LanguageSwitch userKey={userKey}/></div>
+
      <label><span>الخط</span><select value={get("font_family","Segoe UI")} onChange={e=>onChange("font_family",e.target.value)}><option value="Segoe UI">Segoe UI</option><option value="Tahoma">Tahoma</option><option value="Arial">Arial</option><option value="Cairo">Cairo</option></select></label>
      <label><span>حجم الخط</span><select value={get("font_size","14")} onChange={e=>onChange("font_size",e.target.value)}><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="18">18</option></select></label>
    </div>

@@ -51,7 +51,7 @@ export default function JournalsPage(){
     setBusy(true);setError("");
     try{await fn(id);await load()}catch(e){setError(e instanceof Error?e.message:"تعذر تنفيذ العملية")}finally{setBusy(false)}
   }
-  return <main className="page" dir="rtl">
+  return <main className="page">
     <div className="welcome"><div><span className="eyebrow">المحاسبة العامة</span><h2>القيود اليومية</h2><p>إنشاء القيد كمسودة ثم ترحيله. القيد المرحّل لا يُعدّل، ويُلغى بعكس محاسبي.</p></div></div>
     {error&&<div className="error-banner">{error}</div>}
     <section className="panel">

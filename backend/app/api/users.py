@@ -17,6 +17,7 @@ class UserCreate(BaseModel):
     username: str = Field(min_length=3, max_length=100)
     full_name: str = Field(min_length=1, max_length=200)
     password: str = Field(min_length=8, max_length=200)
+    email: str | None = Field(default=None, max_length=200)
     branch_id: int | None = None
     role_id: int | None = None
 
@@ -25,6 +26,7 @@ class UserUpdate(BaseModel):
     username: str = Field(min_length=3, max_length=100)
     full_name: str = Field(min_length=1, max_length=200)
     password: str | None = Field(default=None, min_length=8, max_length=200)
+    email: str | None = Field(default=None, max_length=200)
     branch_id: int | None = None
     role_id: int | None = None
     is_active: bool = True
@@ -66,6 +68,7 @@ def _user_out(user: User, db: Session) -> dict[str, object]:
         "id": user.id,
         "username": user.username,
         "full_name": user.full_name,
+        "email": user.email,
         "branch_id": user.branch_id,
         "is_active": user.is_active,
         "role_names": roles,
@@ -181,6 +184,7 @@ def update_user(user_id: int, payload: UserUpdate, db: Session = Depends(get_db)
         raise HTTPException(403, "تغيير كلمة مرور مستخدم آخر محصور بمدير النظام")
     target.username = payload.username
     target.full_name = payload.full_name
+    target.email = payload.email.strip() if payload.email and payload.email.strip() else None
     target.branch_id = payload.branch_id
     target.is_active = payload.is_active
     if payload.password:
