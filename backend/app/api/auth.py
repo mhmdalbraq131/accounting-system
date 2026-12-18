@@ -37,7 +37,7 @@ class ForgotPasswordRequest(BaseModel):
 
 
 class ResetPasswordRequest(BaseModel):
-    token: str
+    token: str = Field(min_length=32, max_length=256)
     new_password: str = Field(min_length=12, max_length=72)
 
 
@@ -63,6 +63,7 @@ def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db
         now = datetime.now(timezone.utc)
         raw_token = secrets.token_urlsafe(32)
         token_hash = _token_digest(raw_token)
+        db.execute(delete(PasswordResetToken).where(PasswordResetToken.expires_at <= now))
         db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == user.id))
         db.add(
             PasswordResetToken(
