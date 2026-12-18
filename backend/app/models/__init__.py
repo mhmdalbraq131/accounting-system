@@ -13,6 +13,7 @@ from app.models.travel import Pilgrim, ProgramBooking, TravelProgram, VisaServic
 from app.models.hajj import HajjQuota
 from app.models.service_order import ServiceOrder
 from app.models.user import User
+from app.models.password_reset_token import PasswordResetToken
 from app.models.voucher import Voucher
 from app.models.currency import Currency
 from app.models.exchange_rate import ExchangeRate
@@ -23,5 +24,5 @@ __all__ = [
     "FinancialAccount", "JournalEntry", "JournalLine", "Party", "Permission", "Role",
     "RolePermission", "UserRole", "User", "Voucher", "SystemSetting", "TravelProgram",
     "Pilgrim", "ProgramBooking", "VisaService", "HajjQuota", "ServiceOrder",
-    "Currency", "ExchangeRate", "Invoice", "Payment", "PaymentAllocation",
+    "Currency", "ExchangeRate", "Invoice", "Payment", "PaymentAllocation", "PasswordResetToken",
 ]
