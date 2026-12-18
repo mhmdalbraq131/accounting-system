@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import hashlib
+import logging
 import secrets
 import smtplib
 from email.message import EmailMessage
@@ -25,6 +26,7 @@ from app.models.password_reset_token import PasswordResetToken
 from app.models.user import User
 
 router = APIRouter(prefix="/auth", tags=["المصادقة"])
+logger = logging.getLogger(__name__)
 
 
 class LoginRequest(BaseModel):
@@ -95,11 +97,13 @@ def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db
                     server.login(settings.smtp_username, settings.smtp_password)
                 server.send_message(message)
         except (smtplib.SMTPException, OSError):
+            logger.exception("Password reset email delivery failed")
             db.execute(
                 delete(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash)
             )
             db.commit()
-            raise HTTPException(status_code=503, detail="تعذر إرسال بريد إعادة التعيين حاليًا")
+            # Keep the response identical for known and unknown email addresses.
+            return {"detail": "إذا كان البريد مسجلًا، فستصلك تعليمات إعادة التعيين"}
     return {"detail": "إذا كان البريد مسجلًا، فستصلك تعليمات إعادة التعيين"}
 
 
